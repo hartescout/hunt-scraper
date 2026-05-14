@@ -1,0 +1,6 @@
+sources/
+detections/
+__pycache__/
+*.pyc
+.venv/
+sync.log

@@ -1,0 +1,108 @@
+# Detection source configuration.
+#
+# Each entry tells the sync script:
+#   - name:    short id used in output filenames and folder under sources/
+#   - url:     git https clone URL
+#   - branch:  the default branch to track (often "main", FalconFriday is "master")
+#   - parser:  which extractor to use:
+#                * markdown_kql      — KQL inside fenced code blocks in .md files
+#                                       (Bert-JanP, FalconForceTeam)
+#                * kql_file          — raw .kql files (SlimKQL, alexverboon)
+#                * sentinel_yaml     — Microsoft Sentinel YAML hunting rules with
+#                                       query/name/description/tactics metadata
+#                * hearth_hypothesis — HEARTH .md hypothesis files (Flames / Embers /
+#                                       Alchemy). Produces a .kql stub if no embedded
+#                                       query is present.
+#   - enabled: set to false to skip a source without deleting it.
+#
+# Add more sources by appending entries below. Pick a parser that matches the
+# repo's file format — for repos that use Bert-JanP's "Detection Template"
+# (alexverboon, KustoKing, SecurityAura, m4nbat), markdown_kql works.
+
+sources:
+  - name: bertjanp
+    url: https://github.com/Bert-JanP/Hunting-Queries-Detection-Rules.git
+    branch: main
+    parser: markdown_kql
+    enabled: true
+
+  - name: slimkql
+    url: https://github.com/SlimKQL/Hunting-Queries-Detection-Rules.git
+    branch: main
+    parser: kql_file
+    enabled: true
+
+  - name: falconfriday
+    url: https://github.com/FalconForceTeam/FalconFriday.git
+    branch: master
+    parser: markdown_kql
+    enabled: true
+
+  - name: hearth
+    url: https://github.com/THORCollective/HEARTH.git
+    branch: main
+    parser: hearth_hypothesis
+    enabled: true
+
+  - name: azure-sentinel
+    url: https://github.com/Azure/Azure-Sentinel.git
+    branch: master
+    parser: sentinel_yaml
+    enabled: true
+
+  - name: hybridbrothers
+    url: https://github.com/HybridBrothers/Hunting-Queries-Detection-Rules.git
+    branch: main
+    parser: markdown_kql
+    enabled: true
+
+  - name: lawndoc
+    url: https://github.com/lawndoc/AdvancedHuntingQueries.git
+    branch: main
+    parser: kql_file
+    enabled: true
+
+  - name: benscha
+    url: https://github.com/benscha/KQLAdvancedHunting.git
+    branch: main
+    parser: markdown_kql
+    enabled: true
+
+  - name: cyb3rmik3
+    url: https://github.com/cyb3rmik3/KQL-threat-hunting-queries.git
+    branch: main
+    parser: markdown_kql
+    enabled: true
+
+  - name: cyb3rmonk
+    url: https://github.com/Cyb3r-Monk/Threat-Hunting-and-Detection.git
+    branch: main
+    parser: markdown_kql
+    enabled: true
+
+  - name: learningkijo
+    url: https://github.com/LearningKijo/KQL.git
+    branch: main
+    parser: markdown_kql
+    enabled: true
+
+  # ---- optional community sources (Bert-JanP detection-template compatible) ----
+  # Uncomment any you want to include.
+
+  # - name: alexverboon
+  #   url: https://github.com/alexverboon/Hunting-Queries-Detection-Rules.git
+  #   branch: main
+  #   parser: markdown_kql
+  #   enabled: true
+
+  # - name: kustoking
+  #   url: https://github.com/KustoKing/Hunting-Queries-Detection-Rules.git
+  #   branch: main
+  #   parser: markdown_kql
+  #   enabled: true
+
+  # - name: securityaura
+  #   url: https://github.com/SecurityAura/DE-TH-Aura.git
+  #   branch: main
+  #   parser: markdown_kql
+  #   enabled: true
