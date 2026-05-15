@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from sync_detections import (  # noqa: E402
     GENERATED_MARKER,
     SourceConfig,
+    load_sources,
     parse_markdown_kql,
     parse_kql_file,
     parse_markdown_kql_wrapper,
@@ -494,6 +495,112 @@ def test_full_end_to_end_run(tmp_path: Path):
     print("✓ end-to-end run on fake clones produces correct tactic-organized output")
 
 
+def test_load_sources_parses_path_field(tmp_path: Path):
+    cfg = tmp_path / "sources.yaml"
+    cfg.write_text(
+        "sources:\n"
+        "  - name: with_path\n"
+        "    url: https://example.com/x.git\n"
+        "    branch: main\n"
+        "    parser: kql_file\n"
+        "    path: KQL-QueryPack\n"
+        "  - name: no_path\n"
+        "    url: https://example.com/y.git\n"
+        "    branch: main\n"
+        "    parser: markdown_kql\n"
+    )
+    loaded = {s.name: s for s in load_sources(cfg)}
+    assert loaded["with_path"].path == "KQL-QueryPack"
+    assert loaded["no_path"].path == ""
+    print("✓ load_sources picks up optional path field with empty default")
+
+
+def test_path_scopes_scan_to_subdir(tmp_path: Path):
+    """`path:` narrows scanning to a subdir but source URLs stay rooted at the repo."""
+    work = tmp_path / "work"
+    work.mkdir()
+    sources_dir = work / "sources"
+
+    # Fake clone with KQL in two folders; only one should be scanned.
+    repo = sources_dir / "invictus"
+    (repo / "KQL-QueryPack" / "Persistence").mkdir(parents=True)
+    (repo / "Training-Slides").mkdir(parents=True)
+    (repo / "KQL-QueryPack" / "Persistence" / "good.kql").write_text(
+        "// T1547 — autorun persistence\n"
+        "DeviceRegistryEvents | where RegistryKey has 'Run' | take 50\n"
+    )
+    (repo / "Training-Slides" / "should_be_skipped.kql").write_text(
+        "// T1547 — should NOT be picked up\n"
+        "DeviceRegistryEvents | take 1\n"
+    )
+
+    cfg = work / "sources.yaml"
+    cfg.write_text(
+        "sources:\n"
+        "  - name: invictus\n"
+        "    url: https://github.com/invictus-ir/Invictus-training\n"
+        "    branch: main\n"
+        "    parser: kql_file\n"
+        "    path: KQL-QueryPack\n"
+    )
+
+    out_dir = work / "detections"
+    rc = sync_main([
+        "--config", str(cfg),
+        "--sources-dir", str(sources_dir),
+        "--out", str(out_dir),
+        "--no-pull",
+    ])
+    assert rc == 0, f"exit code {rc}"
+
+    # T1547 → Persistence
+    persistence_files = list((out_dir / "Persistence").glob("invictus__*.kql"))
+    assert len(persistence_files) == 1, (
+        f"expected exactly 1 file from KQL-QueryPack, got {[p.name for p in persistence_files]}"
+    )
+
+    content = persistence_files[0].read_text()
+    # Source URL must include the full repo-relative path (path: is a scan
+    # scope, not a URL prefix shift).
+    assert "/blob/main/KQL-QueryPack/Persistence/good.kql" in content, content
+    assert "should NOT be picked up" not in content
+    print("✓ path: scopes scan to subdir while preserving repo-rooted source URLs")
+
+
+def test_path_missing_subdir_skips_source(tmp_path: Path, capsys=None):
+    """A path: pointing at a non-existent subdir warns and skips, doesn't crash."""
+    work = tmp_path / "work"
+    work.mkdir()
+    sources_dir = work / "sources"
+    repo = sources_dir / "fakesrc"
+    repo.mkdir(parents=True)
+    (repo / "actual.kql").write_text(
+        "// T1059\nDeviceProcessEvents | take 1\n"
+    )
+
+    cfg = work / "sources.yaml"
+    cfg.write_text(
+        "sources:\n"
+        "  - name: fakesrc\n"
+        "    url: https://example.com/x.git\n"
+        "    branch: main\n"
+        "    parser: kql_file\n"
+        "    path: does/not/exist\n"
+    )
+
+    out_dir = work / "detections"
+    rc = sync_main([
+        "--config", str(cfg),
+        "--sources-dir", str(sources_dir),
+        "--out", str(out_dir),
+        "--no-pull",
+    ])
+    # Source skipped, but the run itself should still succeed.
+    assert rc == 0, f"exit code {rc}"
+    assert not list((out_dir / "Execution").glob("fakesrc__*.kql"))
+    print("✓ missing path: subdir warns and skips without aborting the run")
+
+
 def main():
     print("Running parser tests…\n")
     test_technique_map_no_duplicates_lost()
@@ -532,6 +639,12 @@ def main():
         test_prepare_output_dir_allows_marked_generated_tree(Path(td))
     with tempfile.TemporaryDirectory() as td:
         test_full_end_to_end_run(Path(td))
+    with tempfile.TemporaryDirectory() as td:
+        test_load_sources_parses_path_field(Path(td))
+    with tempfile.TemporaryDirectory() as td:
+        test_path_scopes_scan_to_subdir(Path(td))
+    with tempfile.TemporaryDirectory() as td:
+        test_path_missing_subdir_skips_source(Path(td))
 
     print("\nAll tests passed.")
 

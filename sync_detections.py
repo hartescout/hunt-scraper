@@ -378,6 +378,7 @@ class SourceConfig:
     branch: str          # main, master, etc.
     parser: str          # which extractor to use: "markdown_kql", "kql_file", "hearth_hypothesis"
     enabled: bool = True
+    path: str = ""       # optional subdir within the clone to scan; "" means whole repo
 
 
 @dataclass
@@ -961,6 +962,7 @@ def load_sources(path: Path) -> list[SourceConfig]:
             branch=entry.get("branch", "main"),
             parser=entry["parser"],
             enabled=entry.get("enabled", True),
+            path=entry.get("path", "") or "",
         ))
     return out
 
@@ -1027,8 +1029,22 @@ def main(argv: list[str] | None = None) -> int:
             logging.error("Unknown parser %r for %s", source.parser, source.name)
             continue
 
+        scan_root = repo_root
+        if source.path:
+            subdir = source.path.strip().strip("/").strip("\\")
+            candidate = repo_root / subdir
+            try:
+                candidate.relative_to(repo_root)
+            except ValueError:
+                logging.error("Path %r escapes repo root for %s; skipping.", source.path, source.name)
+                continue
+            if not candidate.is_dir():
+                logging.warning("Configured path %r not found in %s; skipping.", source.path, source.name)
+                continue
+            scan_root = candidate
+
         counts = {"considered": 0, "extracted": 0, "skipped": 0}
-        for fpath in iter_candidate_files(repo_root, source.parser):
+        for fpath in iter_candidate_files(scan_root, source.parser):
             counts["considered"] += 1
             try:
                 detection = parse_fn(fpath, repo_root, source)

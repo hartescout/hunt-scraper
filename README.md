@@ -21,12 +21,18 @@ Download the ready-to-share package from this repository: [hunt_scraper.zip](hun
 | [cyb3rmik3](https://github.com/cyb3rmik3/KQL-threat-hunting-queries) | KQL threat hunting query collection | `markdown_kql` |
 | [Cyb3r-Monk](https://github.com/Cyb3r-Monk/Threat-Hunting-and-Detection) | Defender/Sentinel threat hunting and detection queries | `markdown_kql` |
 | [LearningKijo](https://github.com/LearningKijo/KQL) | Microsoft 365 Defender/XDR KQL learning and hunts | `markdown_kql` |
+| [microsoft](https://github.com/microsoft/Microsoft-365-Defender-Hunting-Queries) | Microsoft's official Advanced Hunting samples | `markdown_kql` |
+| [reprise99](https://github.com/reprise99/Sentinel-Queries) | Matt Zorich's Sentinel KQL collection | `markdown_kql` |
+| [rod-trent](https://github.com/rod-trent/SentinelKQL) | Rod Trent's Sentinel KQL collection (MustLearnKQL author) | `markdown_kql` |
+| [f-bader](https://github.com/f-bader/AzSentinelQueries) | Sentinel analytics rules + hunting queries (YAML) | `sentinel_yaml` |
+| [Cloud-Architekt](https://github.com/Cloud-Architekt/AzureSentinel) | Thomas Naunheim's Sentinel/Entra identity queries | `markdown_kql` |
+| [invictus-ir](https://github.com/invictus-ir/Invictus-training) | Cloud IR Query Pack (scoped to `KQL-QueryPack/` via `path:`) | `kql_file` |
+| [wortell](https://github.com/wortell/KQL) | Advanced Hunting KQL collection | `markdown_kql` |
+| [cylaris](https://github.com/cylaris/awesomekql) | Detection packs for Sentinel + MDE | `markdown_kql` |
 
-The first three contain ready-to-run KQL. HEARTH is mostly hypotheses without queries — those become `.kql` stubs with the hypothesis as a comment header, ready for an analyst to fill in.
+The original four (Bert-JanP, SlimKQL, FalconFriday, HEARTH) are the most heavily covered. HEARTH is mostly hypotheses without queries — those become `.kql` stubs with the hypothesis as a comment header, ready for an analyst to fill in. Microsoft's official samples and Azure-Sentinel YAML hunting rules add a large baseline of MS-published queries; the community repos (`reprise99`, `rod-trent`, `f-bader`, `Cloud-Architekt`, `wortell`, `cylaris`, `cyb3rmik3`, `Cyb3r-Monk`, `HybridBrothers`, `benscha`, `lawndoc`, `LearningKijo`) layer on author-specific hunts. `cyb3rmik3` and `Cyb3r-Monk` are separate repositories from different owners, so both are included.
 
-Recent additions: this package now also includes the Microsoft Azure-Sentinel hunting corpus plus HybridBrothers, lawndoc, benscha, cyb3rmik3, Cyb3r-Monk, and LearningKijo as enabled sources. Azure-Sentinel uses the `sentinel_yaml` parser because its hunting content is stored as YAML with embedded KQL; the others use the existing Markdown or raw KQL/Kusto parsers. `cyb3rmik3` and `Cyb3r-Monk` are separate repositories from different owners, so both are included.
-
-Empirical extraction rates against the original four live upstreams were ~99% as of initial testing. Newer sources should be validated with `python sync_detections.py --source <name> -v` after cloning because community repo layouts can drift.
+Empirical extraction rates against the original four live upstreams were ~99% as of initial testing. Newer sources should be validated with `python sync_detections.py --source <name> -v` after cloning because community repo layouts can drift (folder structure, branch name, code-fence language tag).
 
 ## Setup
 
@@ -89,6 +95,20 @@ The header is `//` comments so the file is a syntactically valid KQL query — c
 Edit `sources.yaml`. Most community repos that follow Bert-JanP's "detection template" (alexverboon, KustoKing, SecurityAura, m4nbat — pre-listed but commented out) work with `parser: markdown_kql`. Raw-`.kql` or `.kusto` repos work with `parser: kql_file`. Microsoft Sentinel hunting YAML files work with `parser: sentinel_yaml`.
 
 If a repo doesn't fit either format, add a new parser function to `sync_detections.py` and register it in the `PARSERS` dict.
+
+### Scoping to a subdirectory (`path:`)
+
+Some repos mix KQL with unrelated content (training slides, infra code, blog drafts). Use the optional `path:` field to point the scanner at the subfolder that actually contains queries:
+
+```yaml
+- name: invictus-ir
+  url: https://github.com/invictus-ir/Invictus-training.git
+  branch: main
+  parser: kql_file
+  path: KQL-QueryPack       # only scan this subdir
+```
+
+The `path:` is taken relative to the repo root and rejects `..` segments. GitHub source URLs in the generated `.kql` headers still point at the full repo path, so traceability isn't affected.
 
 ## Scheduling
 
